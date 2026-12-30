@@ -188,8 +188,8 @@
         <RecipePageScale v-model="scale" :recipe="recipe" />
       </div>
       <RecipePageInstructions
-        v-model="recipe.recipeInstructions"
         v-model:assets="recipe.assets"
+        :model-value="cookModeInstructions"
         class="overflow-y-hidden mt-n5 px-2 px-md-4"
         :recipe="displayedRecipe"
         :scale="scale"
@@ -238,6 +238,7 @@ import RecipePageParseDialog from "./RecipePageParts/RecipeParseDialog/RecipePag
 import RecipePageScale from "./RecipePageParts/RecipePageScale.vue";
 import RecipePageInfoEditor from "./RecipePageParts/RecipePageInfoEditor.vue";
 import RecipePageComments from "./RecipePageParts/RecipePageComments.vue";
+import { autoLinkIngredients } from "~/composables/recipe-page/use-auto-link-ingredients";
 import RecipePrintContainer from "~/components/Domain/Recipe/RecipePrintContainer.vue";
 import {
   clearPageState,
@@ -307,9 +308,23 @@ const displayedRecipe = computed<RecipeOut>(() => {
   };
 });
 
+// cook mode links ingredients to steps on the fly, without saving anything to the recipe
+const cookModeInstructions = computed(() => {
+  if (!isCookMode.value) {
+    return recipe.value.recipeInstructions;
+  }
+
+  return autoLinkIngredients(recipe.value.recipeInstructions, recipe.value.recipeIngredient);
+});
+
+const hasLinkedIngredients = computed(() => {
+  return cookModeInstructions.value.some(
+    step => step.ingredientReferences && step.ingredientReferences.length > 0,
+  );
+});
 const notLinkedIngredients = computed(() => {
   return displayedRecipe.value.recipeIngredient.filter((ingredient) => {
-    return !recipe.value.recipeInstructions.some(step =>
+    return !cookModeInstructions.value.some(step =>
       step.ingredientReferences?.map(ref => ref.referenceId).includes(ingredient.referenceId),
     );
   });
@@ -402,11 +417,6 @@ onBeforeRouteLeave((to) => {
 onUnmounted(() => {
   deactivateNavigationWarning();
   clearPageState(recipe.value.slug);
-});
-const hasLinkedIngredients = computed(() => {
-  return recipe.value.recipeInstructions.some(
-    step => step.ingredientReferences && step.ingredientReferences.length > 0,
-  );
 });
 /** =============================================================
  * Set State onMounted
